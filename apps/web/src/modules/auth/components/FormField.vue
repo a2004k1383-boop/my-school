@@ -44,35 +44,36 @@ function onInput(event: Event): void {
 <style scoped>
 .field {
   display: grid;
-  gap: 0.4rem;
+  gap: 0.42rem;
 }
 
 .field__label {
-  font-size: 0.88rem;
-  font-weight: 700;
-  color: var(--color-ink);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: #46505f;
 }
 
 .field__input {
   width: 100%;
-  padding: 0.78rem 0.95rem;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
+  padding: 0.82rem 1rem;
+  border: 1px solid #e2dacb;
+  border-radius: 12px;
   font: inherit;
   color: var(--color-ink);
-  background: #fdfcf9;
+  background: #fbfaf7;
   transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease,
-    background 0.15s ease;
+    border-color 0.16s ease,
+    box-shadow 0.16s ease,
+    background 0.16s ease;
 }
 
 .field__input::placeholder {
-  color: #98a1ad;
+  color: #a3a9b3;
 }
 
 .field__input:hover {
-  border-color: #d6cbb9;
+  border-color: #d3c7b2;
 }
 
 .field__input:focus {
@@ -81,7 +82,7 @@ function onInput(event: Event): void {
   background: #fff;
   box-shadow:
     0 0 0 1px var(--color-primary),
-    0 0 0 4px rgba(31, 107, 91, 0.16);
+    0 0 0 4px rgba(31, 107, 91, 0.14);
 }
 
 .field__input--invalid {
@@ -99,6 +100,6 @@ function onInput(event: Event): void {
 .field__error {
   color: var(--color-danger);
   font-size: 0.78rem;
-  line-height: 1.6;
+  line-height: 1.65;
 }
 </style>

@@ -102,8 +102,8 @@ async function onSubmit(): Promise<void> {
 <style scoped>
 .form {
   display: grid;
-  gap: 1.05rem;
-  margin-block-start: 1.45rem;
+  gap: 1rem;
+  margin-block-start: 1.6rem;
 }
 
 .checkbox {
@@ -111,36 +111,69 @@ async function onSubmit(): Promise<void> {
   align-items: center;
   gap: 0.55rem;
   width: fit-content;
-  font-size: 0.9rem;
-  color: var(--color-ink);
+  margin-block: 0.15rem 0.35rem;
+  font-size: 0.88rem;
+  color: #46505f;
   cursor: pointer;
+  user-select: none;
 }
 
 .checkbox input {
-  width: 1.05rem;
-  height: 1.05rem;
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
   margin: 0;
-  accent-color: var(--color-primary);
+  border: 1.5px solid #d2c8b6;
+  border-radius: 6px;
+  background: #fff;
   cursor: pointer;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.checkbox input:hover {
+  border-color: #bfae92;
+}
+
+.checkbox input:checked {
+  border-color: var(--color-primary);
+  background: var(--color-primary)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.4 6.4 11.3 12.5 5'/%3E%3C/svg%3E")
+    center / 82% no-repeat;
+  box-shadow: 0 4px 10px -6px rgba(31, 107, 91, 0.7);
+}
+
+.checkbox:hover span {
+  color: var(--color-ink);
 }
 
 .switch {
-  margin-block-start: 0.35rem;
-  padding-block-start: 1.15rem;
-  border-block-start: 1px solid var(--color-border);
+  margin-block-start: 0.4rem;
+  padding-block-start: 1.25rem;
+  border-block-start: 1px solid #eee7da;
   text-align: center;
-  font-size: 0.9rem;
+  font-size: 0.89rem;
   color: var(--color-muted);
 }
 
 .switch a {
+  margin-inline-start: 0.25rem;
   font-weight: 700;
   text-decoration: none;
+  color: var(--color-primary-strong);
   border-block-end: 1px solid rgba(31, 107, 91, 0.35);
   padding-block-end: 1px;
+  transition:
+    border-color 0.16s ease,
+    color 0.16s ease;
 }
 
 .switch a:hover {
+  color: var(--color-primary);
   border-block-end-color: var(--color-primary);
 }
 </style>

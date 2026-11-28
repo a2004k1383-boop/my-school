@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Eye, EyeOff } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 
 import { fa } from '@/shared/i18n/fa'
@@ -49,7 +50,8 @@ function onInput(event: Event): void {
         :aria-pressed="visible"
         @click="visible = !visible"
       >
-        {{ visible ? '🙈' : '👁' }}
+        <EyeOff v-if="visible" :size="18" :stroke-width="1.9" />
+        <Eye v-else :size="18" :stroke-width="1.9" />
       </button>
     </div>
     <p v-if="error" :id="`${id}-error`" class="field__error">{{ error }}</p>
@@ -76,20 +78,20 @@ function onInput(event: Event): void {
 .field__input {
   flex: 1;
   min-width: 0;
-  padding: 0.78rem 0.95rem;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
+  padding: 0.82rem 1rem;
+  border: 1px solid #e2dacb;
+  border-radius: 12px;
   font: inherit;
   color: var(--color-ink);
-  background: #fdfcf9;
+  background: #fbfaf7;
   transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease,
-    background 0.15s ease;
+    border-color 0.16s ease,
+    box-shadow 0.16s ease,
+    background 0.16s ease;
 }
 
 .field__input:hover {
-  border-color: #d6cbb9;
+  border-color: #d3c7b2;
 }
 
 .field__input:focus {
@@ -98,7 +100,7 @@ function onInput(event: Event): void {
   background: #fff;
   box-shadow:
     0 0 0 1px var(--color-primary),
-    0 0 0 4px rgba(31, 107, 91, 0.16);
+    0 0 0 4px rgba(31, 107, 91, 0.14);
 }
 
 .field__input--invalid {
@@ -116,22 +118,23 @@ function onInput(event: Event): void {
 .field__toggle {
   display: inline-grid;
   place-items: center;
-  min-width: 3rem;
-  padding-inline: 0.7rem;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  background: #fff;
-  font-size: 1rem;
+  min-width: 2.95rem;
+  border: 1px solid #e2dacb;
+  border-radius: 12px;
+  background: #fbfaf7;
+  color: #7b8493;
   line-height: 1;
   cursor: pointer;
   transition:
-    background 0.15s ease,
-    border-color 0.15s ease;
+    background 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
 }
 
 .field__toggle:hover {
   background: var(--color-primary-soft);
   border-color: #c3d8d0;
+  color: var(--color-primary);
 }
 
 .field__error {
