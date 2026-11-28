@@ -102,20 +102,45 @@ async function onSubmit(): Promise<void> {
 <style scoped>
 .form {
   display: grid;
-  gap: 1rem;
-  margin-block-start: 1.5rem;
+  gap: 1.05rem;
+  margin-block-start: 1.45rem;
 }
 
 .checkbox {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.55rem;
+  width: fit-content;
   font-size: 0.9rem;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.checkbox input {
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0;
+  accent-color: var(--color-primary);
+  cursor: pointer;
 }
 
 .switch {
+  margin-block-start: 0.35rem;
+  padding-block-start: 1.15rem;
+  border-block-start: 1px solid var(--color-border);
   text-align: center;
   font-size: 0.9rem;
   color: var(--color-muted);
+}
+
+.switch a {
+  font-weight: 700;
+  text-decoration: none;
+  border-block-end: 1px solid rgba(31, 107, 91, 0.35);
+  padding-block-end: 1px;
+}
+
+.switch a:hover {
+  border-block-end-color: var(--color-primary);
 }
 </style>
