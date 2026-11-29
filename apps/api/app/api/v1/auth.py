@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
-import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, Header, Request, Response, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.deps import get_current_user
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.rate_limit import limiter
-from app.core.security import TokenError, create_access_token, decode_access_token
+from app.core.security import create_access_token
 from app.db.session import get_session
+from app.models.user import User
 from app.schemas.auth import (
     AccessTokenResponse,
     LoginRequest,
@@ -24,7 +24,6 @@ from app.schemas.auth import (
 from app.services import auth_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-bearer = HTTPBearer(auto_error=False)
 
 COOKIE_PATH = "/api/v1/auth"
 COOKIE_NAME = get_settings().refresh_cookie_name
@@ -143,25 +142,5 @@ async def logout(
 
 
 @router.get("/me", response_model=UserPublic, summary="Current authenticated user")
-async def me(
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
-    session: AsyncSession = Depends(get_session),
-) -> UserPublic:
-    if credentials is None:
-        raise AppError("unauthorized", 401, "Unauthorized", "برای دسترسی باید وارد شوید.")
-    try:
-        payload = decode_access_token(credentials.credentials)
-    except TokenError as exc:
-        raise AppError(exc.code, 401, "Unauthorized", "نشست شما منقضی شده است.") from exc
-
-    try:
-        user_id = uuid.UUID(str(payload["sub"]))
-    except (KeyError, ValueError) as exc:
-        raise AppError("invalid_token", 401, "Unauthorized", "توکن نامعتبر است.") from exc
-
-    user = await auth_service.get_user_by_id(session, user_id)
-    if user is None:
-        raise AppError("invalid_token", 401, "Unauthorized", "توکن نامعتبر است.")
-    if not user.is_active:
-        raise AppError("account_disabled", 403, "Account disabled", "این حساب غیرفعال شده است.")
+async def me(user: Annotated[User, Depends(get_current_user)]) -> UserPublic:
     return UserPublic.model_validate(user)

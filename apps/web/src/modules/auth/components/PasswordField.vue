@@ -63,8 +63,9 @@ function onInput(event: Event): void {
 }
 
 .field__label {
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: 600;
+  color: var(--color-ink);
 }
 
 .field__row {
@@ -74,11 +75,28 @@ function onInput(event: Event): void {
 
 .field__input {
   flex: 1;
-  padding: 0.7rem 0.85rem;
+  min-width: 0;
+  padding: 0.72rem 0.9rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   font: inherit;
+  color: var(--color-ink);
+  background: var(--color-surface-soft);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background 0.15s ease;
+}
+
+.field__input:hover {
+  border-color: #cdd3e8;
+}
+
+.field__input:focus {
+  outline: none;
+  border-color: var(--color-primary);
   background: #fff;
+  box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.14);
 }
 
 .field__input--invalid {
@@ -86,12 +104,25 @@ function onInput(event: Event): void {
   background: var(--color-danger-soft);
 }
 
+.field__input--invalid:focus {
+  box-shadow: 0 0 0 4px rgba(217, 45, 32, 0.14);
+}
+
 .field__toggle {
   padding-inline: 0.75rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  background: #fff;
+  background: var(--color-surface-soft);
+  font-size: 1rem;
   cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.field__toggle:hover {
+  border-color: #cdd3e8;
+  background: var(--color-primary-soft);
 }
 
 .field__error {

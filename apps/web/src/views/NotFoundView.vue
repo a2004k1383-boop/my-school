@@ -20,7 +20,11 @@ import { RouterLink } from 'vue-router'
 }
 
 .not-found h1 {
-  font-size: 3rem;
-  color: var(--color-primary);
+  font-size: 4rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, var(--color-primary), #8f63ff 65%, var(--color-accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 </style>

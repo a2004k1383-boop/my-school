@@ -195,13 +195,31 @@ async function onSubmit(): Promise<void> {
 .roles__option {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.45rem 0.8rem;
+  gap: 0.45rem;
+  padding: 0.45rem 0.85rem;
   border: 1px solid var(--color-border);
   border-radius: 999px;
-  background: #fff;
+  background: var(--color-surface-soft);
   font-size: 0.9rem;
   cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.roles__option:hover {
+  border-color: #cdd3e8;
+  background: #fff;
+}
+
+.roles__option:has(input:checked) {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-strong);
+  font-weight: 600;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
 }
 
 .checkbox {
@@ -225,5 +243,9 @@ async function onSubmit(): Promise<void> {
   text-align: center;
   font-size: 0.9rem;
   color: var(--color-muted);
+}
+
+.switch a {
+  font-weight: 700;
 }
 </style>
