@@ -37,6 +37,9 @@ blob-report/
 .env.*
 !.env.example
 
+# --- Local dev / tunnel logs ---
+*.log
+
 # --- Editors / OS ---
 .vscode/
 .idea/
