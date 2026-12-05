@@ -94,17 +94,24 @@ async def _announcements(session: AsyncSession, role: Role | None) -> list[Annou
     rows = (
         await session.scalars(
             select(Announcement)
-            .where(Announcement.audience.in_(audience))
+            .where(
+                Announcement.audience.in_(audience),
+                Announcement.published_at.is_not(None),
+            )
             .order_by(Announcement.published_at.desc())
             .limit(3)
         )
     ).all()
-    return [
-        AnnouncementItem(
-            title=item.title, body=item.body, published_at=_utc(item.published_at)
+    items: list[AnnouncementItem] = []
+    for item in rows:
+        # The query filters drafts, so a published instant is always present.
+        assert item.published_at is not None
+        items.append(
+            AnnouncementItem(
+                title=item.title, body=item.body, published_at=_utc(item.published_at)
+            )
         )
-        for item in rows
-    ]
+    return items
 
 
 async def _attendance_rate(
@@ -137,7 +144,8 @@ async def _attendance_rate(
 async def _student_average(session: AsyncSession, student_id: Any) -> float | None:
     percent = await session.scalar(
         select(func.avg(Grade.score * 100.0 / Grade.max_score)).where(
-            Grade.student_id == student_id
+            Grade.student_id == student_id,
+            Grade.published_at.is_not(None),
         )
     )
     value = _float(percent)
@@ -151,7 +159,10 @@ async def _student_grades(session: AsyncSession, student_id: Any) -> list[GradeI
         await session.execute(
             select(Grade, Subject.name)
             .join(Subject, Subject.id == Grade.subject_id)
-            .where(Grade.student_id == student_id)
+            .where(
+                Grade.student_id == student_id,
+                Grade.published_at.is_not(None),
+            )
             .order_by(Grade.recorded_at.desc())
             .limit(6)
         )
@@ -185,7 +196,10 @@ async def _student_assignments(session: AsyncSession, student: Student) -> list[
                     Submission.student_id == student.id,
                 ),
             )
-            .where(Course.class_id == student.class_id)
+            .where(
+                Course.class_id == student.class_id,
+                Assignment.published_at.is_not(None),
+            )
             .order_by(Assignment.due_at)
         )
     ).all()
@@ -314,7 +328,8 @@ async def _student_summary(session: AsyncSession, user: User) -> StudentSummary:
     student, student_name, class_group = row
     today = local_today()
     assignments = await _student_assignments(session, student)
-    pending = sum(1 for item in assignments if item.status in {"pending", "not_started", "in_progress"})
+    open_statuses = {"pending", "not_started", "in_progress"}
+    pending = sum(1 for item in assignments if item.status in open_statuses)
     since = today - timedelta(days=ATTENDANCE_WINDOW_DAYS)
 
     progress_rows = (
@@ -324,7 +339,10 @@ async def _student_summary(session: AsyncSession, user: User) -> StudentSummary:
                 func.avg(Grade.score * 100.0 / Grade.max_score),
             )
             .join(Grade, Grade.subject_id == Subject.id)
-            .where(Grade.student_id == student.id)
+            .where(
+                Grade.student_id == student.id,
+                Grade.published_at.is_not(None),
+            )
             .group_by(Subject.id, Subject.name)
             .order_by(Subject.name)
         )

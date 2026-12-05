@@ -95,9 +95,20 @@ class Grade(Base):
     subject_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("subjects.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    # ``title`` names the assessment («آزمون فصل ۲»); legacy demo rows have none.
+    title: Mapped[str | None] = mapped_column(String(150), nullable=True)
     score: Mapped[float] = mapped_column(Numeric(4, 2), nullable=False)
     max_score: Mapped[float] = mapped_column(Numeric(4, 2), nullable=False, default=20)
+    weight: Mapped[float] = mapped_column(Numeric(4, 2), nullable=False, default=1)
     term: Mapped[str] = mapped_column(String(20), nullable=False)
+    assessment_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    recorded_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    # ``None`` means a draft: visible to the recording teacher only.
+    published_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -109,8 +120,12 @@ class Assignment(Base):
         ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, index=True
     )
     title: Mapped[str] = mapped_column(String(150), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
     due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
-    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # ``None`` means a draft: visible to the authoring teacher only.
+    published_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
 
 
 class SubmissionStatus(enum.StrEnum):
@@ -162,8 +177,18 @@ class Announcement(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     title: Mapped[str] = mapped_column(String(150), nullable=False)
     body: Mapped[str] = mapped_column(Text, nullable=False)
-    audience: Mapped[str] = mapped_column(String(16), nullable=False, default="all")
-    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    audience: Mapped[str] = mapped_column(String(16), nullable=False, default="class")
+    # Class-targeted announcements (F-006); legacy rows may target a role instead.
+    class_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("class_groups.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    author_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    # ``None`` means a draft: visible to the author only.
+    published_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
 
 
 class AttendanceState(enum.StrEnum):

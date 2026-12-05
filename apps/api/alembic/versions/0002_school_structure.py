@@ -143,7 +143,9 @@ def upgrade() -> None:
             ["student_id"], ["students.id"], name="fk_submissions_student_id", ondelete="CASCADE"
         ),
         sa.PrimaryKeyConstraint("id", name="pk_submissions"),
-        sa.UniqueConstraint("assignment_id", "student_id", name="uq_submissions_assignment_student"),
+        sa.UniqueConstraint(
+            "assignment_id", "student_id", name="uq_submissions_assignment_student"
+        ),
     )
     op.create_index("ix_submissions_assignment_id", "submissions", ["assignment_id"])
     op.create_index("ix_submissions_student_id", "submissions", ["student_id"])

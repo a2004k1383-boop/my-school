@@ -61,7 +61,13 @@ LESSON_TIMES = ["08:00", "09:30", "11:00", "12:30", "14:00"]
 
 # email, full name, student number, guardian email, scores per SUBJECTS
 STUDENTS: list[tuple[str, str, str, str | None, list[float]]] = [
-    ("student@demo.example.com", "علی احمدی", "99001", "parent@demo.example.com", [19.5, 18, 17.5, 18.5, 19]),
+    (
+        "student@demo.example.com",
+        "علی احمدی",
+        "99001",
+        "parent@demo.example.com",
+        [19.5, 18, 17.5, 18.5, 19],
+    ),
     ("sara@demo.example.com", "سارا محمدی", "99002", None, [12, 15, 16, 14, 17]),
     ("amir@demo.example.com", "امیر حسینی", "99003", None, [16, 14.5, 15, 13, 15.5]),
     ("negar@demo.example.com", "نگار رستمی", "99004", None, [17, 17.5, 16.5, 18, 17]),
