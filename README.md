@@ -26,7 +26,7 @@ The repository is built as a course project in software engineering: it demonstr
 |---|---|---|
 | M0 | Repository foundation (F-001) | ✅ |
 | M1 | Identity: registration + login (F-002) | ✅ |
-| M2 | School structure, timetable, assignments (F-003…F-005) | 🚧 F-003 SPEC/PLAN ready; assignment write path done |
+| M2 | School structure, timetable, assignments (F-003…F-005) | 🚧 F-003 backend done (`/people/*`, migration `0004`, provisioning); assignment write path done |
 | M3 | Announcements, grades (F-006, F-007) | 🚧 Announcement publishing and grade recording done |
 | M4 | Messaging, notifications, production readiness | Planned |
 
@@ -96,6 +96,24 @@ Teacher write endpoints (bearer token of a `teacher` account; the target course 
 | POST | `/api/v1/announcements` | Publish or draft an announcement for a taught class |
 | POST | `/api/v1/announcements/{id}/publish` | Publish a draft announcement (idempotent) |
 | POST | `/api/v1/grades` | Record or update a grade, validated against its scale, and write an audit entry |
+
+Relationship-scoped reads (F-003; scope always comes from stored relationships, never from a client id):
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/v1/people/structure` | Active academic year, periods and the caller's scope summary |
+| GET | `/api/v1/people/me/children` | Parent: linked children with class and homeroom teacher |
+| GET | `/api/v1/people/me/classes` | Teacher: taught and homeroom classes with subjects |
+| GET | `/api/v1/people/classes/{id}/students` | Teacher: roster (name and student number only) |
+| GET | `/api/v1/people/students/{id}` | Class and subjects of a student in the caller's scope |
+
+Structure is provisioned from a JSON file (validated first, applied in one transaction, idempotent, audited):
+
+```bash
+cd apps/api
+uv run python scripts/provision_structure.py scripts/fixtures/structure.demo.json          # apply
+uv run python scripts/provision_structure.py scripts/fixtures/structure.demo.json --dry-run  # validate only
+```
 
 Demo accounts (after seeding): `parent@demo.example.com`, `student@demo.example.com`, `teacher@demo.example.com` — password `Demo1234`. Demo seeding refuses to run when `APP_ENV=production`.
 
