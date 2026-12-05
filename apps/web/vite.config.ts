@@ -25,5 +25,13 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.spec.ts'],
     css: false,
+    server: {
+      deps: {
+        // zod's ESM entry re-exports ``z`` as a namespace object; some runtimes
+        // (bun, used locally where node is unavailable) drop it. Inlining lets
+        // Vite transform the package itself so ``import { z } from 'zod'`` works.
+        inline: ['zod'],
+      },
+    },
   },
 })
