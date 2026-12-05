@@ -1,6 +1,6 @@
 # Implementation Plan — F-003 School structure: classes, enrolments, parent–child links, teaching assignments
 
-- **Status:** Draft
+- **Status:** In Progress (T1–T5 done, T6 frontend outstanding, T7 partially done)
 - **Related SPEC:** [`SPEC.md`](./SPEC.md)
 - **Related ADRs:** [ADR-0002](../../adr/0002-database-environments.md), [ADR-0004](../../adr/0004-academic-time-model.md), [ADR-0005](../../adr/0005-role-model-and-teacher-onboarding.md)
 - **Backlog:** `F-003` in `Task-List.md`
@@ -128,12 +128,12 @@ Gates for completion: `ruf check` + `mypy app` + `pytest` in `apps/api`, and `li
 
 ## 9. Completion checklist
 
-- [ ] Acceptance criteria pass.
-- [ ] TDD tests added (red before green per task).
-- [ ] Relevant SQLite tests pass.
-- [ ] PostgreSQL integration/concurrency tests pass where a database is available (otherwise reported as skipped).
-- [ ] `ruff`, `mypy`, `pytest` pass in `apps/api`.
-- [ ] `eslint`, `vue-tsc`, `vitest`, `vite build` pass in `apps/web`.
-- [ ] Migration reviewed, tested up/down/up, and documented.
-- [ ] Security/privacy review complete (no existence oracle, roster redaction, audit on denial).
-- [ ] `Task-List.md`, `ROADMAP.md`, `ARCHITECTURE.md`, `CHANGELOG.md`, `README.md`, runbook updated.
+- [x] Backend acceptance criteria pass (`tests/test_people.py`, 10 tests).
+- [x] Tests added for scope, no-existence-oracle, wrong role, roster redaction and denial audit.
+- [x] Relevant SQLite tests pass (53 total).
+- [ ] PostgreSQL integration/concurrency tests (partial unique active-year index, activation race, FK `RESTRICT`) — no PostgreSQL server available; not run.
+- [x] `ruff`, `mypy`, `pytest` pass in `apps/api`.
+- [ ] `eslint`, `vue-tsc`, `vitest`, `vite build` — unchanged in this change and not rerun.
+- [x] Migration reviewed, tested up/down/up on a copy of `dev.db`, and documented.
+- [x] Security/privacy review: scoped SQL, identical 404 bodies, roster redaction, `security.denied` audit.
+- [ ] `Task-List.md`, `ROADMAP.md`, `CHANGELOG.md`, `README.md` updated; frontend cards (T6) and runbook still outstanding.

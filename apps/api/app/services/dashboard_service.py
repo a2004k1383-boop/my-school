@@ -10,25 +10,27 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import get_settings
+from app.core.time import local_today, weekday_index
 from app.models.school import (
+    AcademicYear,
+    AcademicYearStatus,
     Announcement,
     Assignment,
     AttendanceRecord,
     AttendanceState,
-    ClassGroup,
-    Course,
+    Enrolment,
     Grade,
     Lesson,
-    Student,
+    ParentLink,
+    SchoolClass,
     Subject,
     Submission,
     SubmissionStatus,
+    TeachingAssignment,
 )
 from app.models.user import Role, User
 from app.schemas.dashboard import (
@@ -50,17 +52,6 @@ from app.schemas.dashboard import (
 
 ATTENDANCE_WINDOW_DAYS = 30
 ATTENTION_LIMIT = 5
-
-
-def local_today() -> date:
-    """Today's date in the school timezone."""
-    tz = ZoneInfo(get_settings().school_timezone)
-    return datetime.now(tz).date()
-
-
-def weekday_index(day: date) -> int:
-    """Iranian week index: 0 = Saturday … 6 = Friday."""
-    return (day.weekday() + 2) % 7
 
 
 def _utc(value: datetime) -> datetime:
@@ -183,21 +174,23 @@ async def _student_grades(session: AsyncSession, student_id: Any) -> list[GradeI
     return items
 
 
-async def _student_assignments(session: AsyncSession, student: Student) -> list[AssignmentItem]:
+async def _student_assignments(
+    session: AsyncSession, enrolment: Enrolment
+) -> list[AssignmentItem]:
     rows = (
         await session.execute(
             select(Assignment, Subject.name, Submission)
-            .join(Course, Course.id == Assignment.course_id)
-            .join(Subject, Subject.id == Course.subject_id)
+            .join(TeachingAssignment, TeachingAssignment.id == Assignment.course_id)
+            .join(Subject, Subject.id == TeachingAssignment.subject_id)
             .outerjoin(
                 Submission,
                 and_(
                     Submission.assignment_id == Assignment.id,
-                    Submission.student_id == student.id,
+                    Submission.student_id == enrolment.id,
                 ),
             )
             .where(
-                Course.class_id == student.class_id,
+                TeachingAssignment.class_id == enrolment.class_id,
                 Assignment.published_at.is_not(None),
             )
             .order_by(Assignment.due_at)
@@ -224,12 +217,15 @@ async def _schedule(
 ) -> list[LessonItem]:
     rows = (
         await session.execute(
-            select(Lesson, Subject.name, Course.room, ClassGroup.name, User.full_name)
-            .join(Course, Course.id == Lesson.course_id)
-            .join(Subject, Subject.id == Course.subject_id)
-            .join(ClassGroup, ClassGroup.id == Course.class_id)
-            .join(User, User.id == Course.teacher_id)
-            .where(Course.class_id == class_id, Lesson.weekday == weekday_index(day))
+            select(Lesson, Subject.name, SchoolClass.name, User.full_name)
+            .join(TeachingAssignment, TeachingAssignment.id == Lesson.course_id)
+            .join(Subject, Subject.id == TeachingAssignment.subject_id)
+            .join(SchoolClass, SchoolClass.id == TeachingAssignment.class_id)
+            .join(User, User.id == TeachingAssignment.teacher_user_id)
+            .where(
+                TeachingAssignment.class_id == class_id,
+                Lesson.weekday == weekday_index(day),
+            )
             .order_by(Lesson.starts_at)
         )
     ).all()
@@ -241,18 +237,23 @@ async def _schedule(
             class_name=class_name,
             room=lesson.room,
         )
-        for lesson, subject_name, _course_room, class_name, teacher_name in rows
+        for lesson, subject_name, class_name, teacher_name in rows
     ]
 
 
 async def _parent_summary(session: AsyncSession, user: User) -> ParentSummary:
     row = (
         await session.execute(
-            select(Student, User.full_name, ClassGroup)
-            .join(User, User.id == Student.user_id)
-            .join(ClassGroup, ClassGroup.id == Student.class_id)
-            .where(Student.guardian_user_id == user.id)
-            .order_by(Student.student_no)
+            select(Enrolment, User.full_name, SchoolClass)
+            .join(User, User.id == Enrolment.student_user_id)
+            .join(SchoolClass, SchoolClass.id == Enrolment.class_id)
+            .join(AcademicYear, AcademicYear.id == Enrolment.academic_year_id)
+            .join(ParentLink, ParentLink.student_user_id == Enrolment.student_user_id)
+            .where(
+                ParentLink.parent_user_id == user.id,
+                AcademicYear.status == AcademicYearStatus.active,
+            )
+            .order_by(Enrolment.student_no)
             .limit(1)
         )
     ).first()
@@ -271,8 +272,8 @@ async def _parent_summary(session: AsyncSession, user: User) -> ParentSummary:
             announcements=announcements,
         )
 
-    student, child_name, class_group = row
-    assignments = await _student_assignments(session, student)
+    enrolment, child_name, class_group = row
+    assignments = await _student_assignments(session, enrolment)
     now = datetime.now(UTC)
     upcoming = [item for item in assignments if item.due_at >= now]
     missing = sum(
@@ -288,12 +289,12 @@ async def _parent_summary(session: AsyncSession, user: User) -> ParentSummary:
             grade_level=class_group.grade_level,
         ),
         stats=ParentStats(
-            average=await _student_average(session, student.id),
-            attendance_rate=await _attendance_rate(session, [student.id], since),
+            average=await _student_average(session, enrolment.id),
+            attendance_rate=await _attendance_rate(session, [enrolment.id], since),
             missing_assignments=missing,
             upcoming_assignments=len(upcoming),
         ),
-        grades=await _student_grades(session, student.id),
+        grades=await _student_grades(session, enrolment.id),
         upcoming=upcoming[:4],
         announcements=announcements,
     )
@@ -302,10 +303,14 @@ async def _parent_summary(session: AsyncSession, user: User) -> ParentSummary:
 async def _student_summary(session: AsyncSession, user: User) -> StudentSummary:
     row = (
         await session.execute(
-            select(Student, User.full_name, ClassGroup)
-            .join(User, User.id == Student.user_id)
-            .join(ClassGroup, ClassGroup.id == Student.class_id)
-            .where(Student.user_id == user.id)
+            select(Enrolment, User.full_name, SchoolClass)
+            .join(User, User.id == Enrolment.student_user_id)
+            .join(SchoolClass, SchoolClass.id == Enrolment.class_id)
+            .join(AcademicYear, AcademicYear.id == Enrolment.academic_year_id)
+            .where(
+                Enrolment.student_user_id == user.id,
+                AcademicYear.status == AcademicYearStatus.active,
+            )
             .limit(1)
         )
     ).first()
@@ -325,9 +330,9 @@ async def _student_summary(session: AsyncSession, user: User) -> StudentSummary:
             announcements=announcements,
         )
 
-    student, student_name, class_group = row
+    enrolment, student_name, class_group = row
     today = local_today()
-    assignments = await _student_assignments(session, student)
+    assignments = await _student_assignments(session, enrolment)
     open_statuses = {"pending", "not_started", "in_progress"}
     pending = sum(1 for item in assignments if item.status in open_statuses)
     since = today - timedelta(days=ATTENDANCE_WINDOW_DAYS)
@@ -340,7 +345,7 @@ async def _student_summary(session: AsyncSession, user: User) -> StudentSummary:
             )
             .join(Grade, Grade.subject_id == Subject.id)
             .where(
-                Grade.student_id == student.id,
+                Grade.student_id == enrolment.id,
                 Grade.published_at.is_not(None),
             )
             .group_by(Subject.id, Subject.name)
@@ -359,12 +364,12 @@ async def _student_summary(session: AsyncSession, user: User) -> StudentSummary:
             grade_level=class_group.grade_level,
         ),
         stats=StudentStats(
-            average=await _student_average(session, student.id),
+            average=await _student_average(session, enrolment.id),
             pending_assignments=pending,
-            attendance_rate=await _attendance_rate(session, [student.id], since),
+            attendance_rate=await _attendance_rate(session, [enrolment.id], since),
             announcements=len(announcements),
         ),
-        schedule=await _schedule(session, student.class_id, today),
+        schedule=await _schedule(session, enrolment.class_id, today),
         assignments=assignments[:5],
         progress=progress,
         announcements=announcements,
@@ -375,11 +380,11 @@ async def _teacher_summary(session: AsyncSession, user: User) -> TeacherSummary:
     today = local_today()
     course_rows = (
         await session.execute(
-            select(Course, Subject.name, ClassGroup.name, ClassGroup.id)
-            .join(Subject, Subject.id == Course.subject_id)
-            .join(ClassGroup, ClassGroup.id == Course.class_id)
-            .where(Course.teacher_id == user.id)
-            .order_by(ClassGroup.name, Subject.name)
+            select(TeachingAssignment, Subject.name, SchoolClass.name, SchoolClass.id)
+            .join(Subject, Subject.id == TeachingAssignment.subject_id)
+            .join(SchoolClass, SchoolClass.id == TeachingAssignment.class_id)
+            .where(TeachingAssignment.teacher_user_id == user.id)
+            .order_by(SchoolClass.name, Subject.name)
         )
     ).all()
     course_ids = [course.id for course, *_rest in course_rows]
@@ -390,10 +395,10 @@ async def _teacher_summary(session: AsyncSession, user: User) -> TeacherSummary:
     if course_ids:
         lesson_rows = (
             await session.execute(
-                select(Lesson, Subject.name, ClassGroup.name)
-                .join(Course, Course.id == Lesson.course_id)
-                .join(Subject, Subject.id == Course.subject_id)
-                .join(ClassGroup, ClassGroup.id == Course.class_id)
+                select(Lesson, Subject.name, SchoolClass.name)
+                .join(TeachingAssignment, TeachingAssignment.id == Lesson.course_id)
+                .join(Subject, Subject.id == TeachingAssignment.subject_id)
+                .join(SchoolClass, SchoolClass.id == TeachingAssignment.class_id)
                 .where(Lesson.course_id.in_(course_ids), Lesson.weekday == weekday_index(today))
                 .order_by(Lesson.starts_at)
             )
@@ -403,17 +408,17 @@ async def _teacher_summary(session: AsyncSession, user: User) -> TeacherSummary:
             present = await session.scalar(
                 select(func.count())
                 .select_from(AttendanceRecord)
-                .join(Student, Student.id == AttendanceRecord.student_id)
+                .join(Enrolment, Enrolment.id == AttendanceRecord.student_id)
                 .where(
                     AttendanceRecord.on_date == today,
                     AttendanceRecord.status != AttendanceState.absent,
-                    Student.class_id == class_id,
+                    Enrolment.class_id == class_id,
                 )
             )
             total = await session.scalar(
                 select(func.count())
-                .select_from(Student)
-                .where(Student.class_id == class_id)
+                .select_from(Enrolment)
+                .where(Enrolment.class_id == class_id)
             )
             today_classes.append(
                 LessonItem(
@@ -429,13 +434,13 @@ async def _teacher_summary(session: AsyncSession, user: User) -> TeacherSummary:
 
     student_ids: list[Any] = []
     student_names: dict[Any, str] = {}
-    student_by_id: dict[Any, Student] = {}
+    student_by_id: dict[Any, Enrolment] = {}
     if class_ids:
         student_rows = (
             await session.execute(
-                select(Student, User.full_name)
-                .join(User, User.id == Student.user_id)
-                .where(Student.class_id.in_(class_ids))
+                select(Enrolment, User.full_name)
+                .join(User, User.id == Enrolment.student_user_id)
+                .where(Enrolment.class_id.in_(class_ids))
             )
         ).all()
         for student, full_name in student_rows:
@@ -449,11 +454,11 @@ async def _teacher_summary(session: AsyncSession, user: User) -> TeacherSummary:
             await session.execute(
                 select(
                     Assignment,
-                    ClassGroup.name,
+                    SchoolClass.name,
                     func.count(Submission.id),
                 )
-                .join(Course, Course.id == Assignment.course_id)
-                .join(ClassGroup, ClassGroup.id == Course.class_id)
+                .join(TeachingAssignment, TeachingAssignment.id == Assignment.course_id)
+                .join(SchoolClass, SchoolClass.id == TeachingAssignment.class_id)
                 .outerjoin(
                     Submission,
                     and_(
@@ -462,10 +467,10 @@ async def _teacher_summary(session: AsyncSession, user: User) -> TeacherSummary:
                     ),
                 )
                 .where(
-                    Course.id.in_(course_ids),
+                    TeachingAssignment.id.in_(course_ids),
                     Assignment.due_at < datetime.now(UTC),
                 )
-                .group_by(Assignment.id, ClassGroup.name)
+                .group_by(Assignment.id, SchoolClass.name)
                 .order_by(Assignment.due_at.desc())
                 .limit(4)
             )
@@ -499,7 +504,7 @@ async def _attention(
     session: AsyncSession,
     student_ids: list[Any],
     student_names: dict[Any, str],
-    student_by_id: dict[Any, Student],
+    student_by_id: dict[Any, Enrolment],
 ) -> list[AttentionItem]:
     if not student_ids:
         return []

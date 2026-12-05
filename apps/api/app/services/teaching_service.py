@@ -17,7 +17,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import AppError
 from app.core.time import end_of_local_day, utc_now
 from app.models.audit_log import AuditLog
-from app.models.school import Announcement, Assignment, Course, Grade, Student
+from app.models.school import (
+    Announcement,
+    Assignment,
+    Enrolment,
+    Grade,
+    TeachingAssignment,
+)
 from app.models.user import Role, User
 from app.schemas.teaching import AnnouncementCreate, AssignmentCreate, GradeCreate
 
@@ -66,11 +72,14 @@ def _audit(
 
 async def _taught_course(
     session: AsyncSession, user: User, course_id: uuid.UUID
-) -> Course:
+) -> TeachingAssignment:
     if user.role is not Role.teacher:
         raise _forbidden()
     course = await session.scalar(
-        select(Course).where(Course.id == course_id, Course.teacher_id == user.id)
+        select(TeachingAssignment).where(
+            TeachingAssignment.id == course_id,
+            TeachingAssignment.teacher_user_id == user.id,
+        )
     )
     if course is None:
         raise _course_not_found()
@@ -83,8 +92,11 @@ async def _taught_class(
     if user.role is not Role.teacher:
         raise _forbidden()
     taught = await session.scalar(
-        select(Course.id)
-        .where(Course.class_id == class_id, Course.teacher_id == user.id)
+        select(TeachingAssignment.id)
+        .where(
+            TeachingAssignment.class_id == class_id,
+            TeachingAssignment.teacher_user_id == user.id,
+        )
         .limit(1)
     )
     if taught is None:
@@ -136,8 +148,11 @@ async def publish_assignment(
         raise _forbidden()
     assignment = await session.scalar(
         select(Assignment)
-        .join(Course, Course.id == Assignment.course_id)
-        .where(Assignment.id == assignment_id, Course.teacher_id == user.id)
+        .join(TeachingAssignment, TeachingAssignment.id == Assignment.course_id)
+        .where(
+            Assignment.id == assignment_id,
+            TeachingAssignment.teacher_user_id == user.id,
+        )
     )
     if assignment is None:
         raise _assignment_not_found()
@@ -188,8 +203,11 @@ async def publish_announcement(
         raise _forbidden()
     announcement = await session.scalar(
         select(Announcement)
-        .join(Course, Course.class_id == Announcement.class_id)
-        .where(Announcement.id == announcement_id, Course.teacher_id == user.id)
+        .join(TeachingAssignment, TeachingAssignment.class_id == Announcement.class_id)
+        .where(
+            Announcement.id == announcement_id,
+            TeachingAssignment.teacher_user_id == user.id,
+        )
     )
     if announcement is None:
         raise _announcement_not_found()
@@ -212,8 +230,8 @@ async def publish_announcement(
 
 async def record_grade(session: AsyncSession, user: User, payload: GradeCreate) -> Grade:
     course = await _taught_course(session, user, payload.course_id)
-    student = await session.get(Student, payload.student_id)
-    if student is None or student.class_id != course.class_id:
+    enrolment = await session.get(Enrolment, payload.student_id)
+    if enrolment is None or enrolment.class_id != course.class_id:
         raise _student_not_found()
 
     # One row per (student, subject, assessment title): a second recording of the
@@ -221,7 +239,7 @@ async def record_grade(session: AsyncSession, user: User, payload: GradeCreate) 
     grade = await session.scalar(
         select(Grade)
         .where(
-            Grade.student_id == student.id,
+            Grade.student_id == enrolment.id,
             Grade.subject_id == course.subject_id,
             Grade.title == payload.title,
         )
@@ -234,7 +252,7 @@ async def record_grade(session: AsyncSession, user: User, payload: GradeCreate) 
 
     if grade is None:
         grade = Grade(
-            student_id=student.id,
+            student_id=enrolment.id,
             subject_id=course.subject_id,
             title=payload.title,
             term=payload.term,
@@ -261,7 +279,7 @@ async def record_grade(session: AsyncSession, user: User, payload: GradeCreate) 
             "grade",
             grade.id,
             {
-                "student_id": str(student.id),
+                "student_id": str(enrolment.id),
                 "subject_id": str(course.subject_id),
                 "title": payload.title,
                 "previous": previous,

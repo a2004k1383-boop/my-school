@@ -1,6 +1,6 @@
 # Feature Specification — F-003 School structure: classes, enrolments, parent–child links, teaching assignments
 
-- **Status:** Draft (awaiting review)
+- **Status:** Review — backend implemented in migration `0004_people_structure` (frontend cards and PostgreSQL-specific tests outstanding)
 - **Owner:** Project maintainer (student)
 - **Related backlog item:** `F-003` in `Task-List.md`
 - **Related ADRs:** [ADR-0004](../../adr/0004-academic-time-model.md), [ADR-0005](../../adr/0005-role-model-and-teacher-onboarding.md), [ADR-0002](../../adr/0002-database-environments.md)
@@ -220,5 +220,5 @@ SQLite requires `batch_alter_table` for every rename/FK/constraint change; the m
 - [x] ADR-0004 and ADR-0005 accepted.
 - [x] Data-model decision recorded (§13).
 - [x] Acceptance criteria written in verifiable Given/When/Then form.
-- [ ] SPEC reviewed and status moved to `Approved`.
-- [ ] `PLAN.md` reviewed.
+- [ ] SPEC reviewed and status moved to `Approved` (human approval still required).
+- [x] `PLAN.md` written; T1–T5 implemented, T6 (frontend) outstanding.

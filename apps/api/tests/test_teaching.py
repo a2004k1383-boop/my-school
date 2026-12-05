@@ -19,7 +19,16 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.security import create_access_token
 from app.core.time import end_of_local_day, utc_now
 from app.models.audit_log import AuditLog
-from app.models.school import ClassGroup, Course, Grade, Student, Subject
+from app.models.school import (
+    AcademicYear,
+    AcademicYearStatus,
+    Enrolment,
+    Grade,
+    ParentLink,
+    SchoolClass,
+    Subject,
+    TeachingAssignment,
+)
 from app.models.user import Role, User
 
 Structure = dict[str, Any]
@@ -51,33 +60,50 @@ async def _seed(session_factory: async_sessionmaker[AsyncSession]) -> Structure:
             full_name="علی احمدی",
             role=Role.student,
         )
-        class_a = ClassGroup(name="نهم — الف", grade_level=9, room="۱۰۱")
-        class_b = ClassGroup(name="نهم — ب", grade_level=9, room="۱۰۲")
+        year = AcademicYear(
+            title="۱۴۰۴–۱۴۰۵",
+            starts_on=date(2025, 9, 23),
+            ends_on=date(2026, 6, 20),
+            status=AcademicYearStatus.active,
+        )
+        session.add(year)
+        await session.flush()
+        class_a = SchoolClass(
+            academic_year_id=year.id, name="نهم — الف", grade_level=9, room="۱۰۱"
+        )
+        class_b = SchoolClass(
+            academic_year_id=year.id, name="نهم — ب", grade_level=9, room="۱۰۲"
+        )
         subject = Subject(name="ریاضی")
         session.add_all(
             [teacher, other_teacher, parent, student_user, class_a, class_b, subject]
         )
         await session.flush()
 
-        course_a = Course(
-            class_id=class_a.id,
-            subject_id=subject.id,
-            teacher_id=teacher.id,
-            room=class_a.room,
+        course_a = TeachingAssignment(
+            class_id=class_a.id, subject_id=subject.id, teacher_user_id=teacher.id
         )
-        course_b = Course(
-            class_id=class_b.id,
-            subject_id=subject.id,
-            teacher_id=other_teacher.id,
-            room=class_b.room,
+        course_b = TeachingAssignment(
+            class_id=class_b.id, subject_id=subject.id, teacher_user_id=other_teacher.id
         )
-        student = Student(
-            user_id=student_user.id,
+        enrolment = Enrolment(
+            student_user_id=student_user.id,
             class_id=class_a.id,
-            guardian_user_id=parent.id,
+            academic_year_id=year.id,
             student_no="99001",
         )
-        session.add_all([course_a, course_b, student])
+        session.add_all(
+            [
+                course_a,
+                course_b,
+                enrolment,
+                ParentLink(
+                    parent_user_id=parent.id,
+                    student_user_id=student_user.id,
+                    relationship="guardian",
+                ),
+            ]
+        )
         await session.commit()
 
         return {
@@ -85,7 +111,8 @@ async def _seed(session_factory: async_sessionmaker[AsyncSession]) -> Structure:
             "other_teacher_id": other_teacher.id,
             "parent_id": parent.id,
             "student_user_id": student_user.id,
-            "student_id": student.id,
+            "student_id": enrolment.id,
+            "year_id": year.id,
             "class_a": class_a.id,
             "class_b": class_b.id,
             "course_a": course_a.id,
@@ -323,8 +350,11 @@ async def test_grade_for_student_outside_the_class_is_not_found(
         )
         session.add(stranger)
         await session.flush()
-        other_student = Student(
-            user_id=stranger.id, class_id=data["class_b"], student_no="99009"
+        other_student = Enrolment(
+            student_user_id=stranger.id,
+            class_id=data["class_b"],
+            academic_year_id=data["year_id"],
+            student_no="99009",
         )
         session.add(other_student)
         await session.commit()
@@ -358,7 +388,9 @@ async def test_dashboard_hides_unpublished_content(
                     student_id=data["student_id"],
                     subject_id=(
                         await session.scalar(
-                            select(Course.subject_id).where(Course.id == data["course_a"])
+                            select(TeachingAssignment.subject_id).where(
+                                TeachingAssignment.id == data["course_a"]
+                            )
                         )
                     ),
                     title="نمره پیش‌نویس",

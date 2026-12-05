@@ -1,4 +1,8 @@
-"""Seed demo users and school data for local development."""
+"""Seed demo users and school data for local development.
+
+The data follows the F-003 structure: one active academic year with periods,
+one class, teaching assignments, student enrolments and parent links.
+"""
 
 from __future__ import annotations
 
@@ -12,24 +16,32 @@ from app.core.config import get_settings
 from app.core.security import hash_password
 from app.db.session import SessionLocal
 from app.models.school import (
+    AcademicYear,
+    AcademicYearStatus,
     Announcement,
     Assignment,
     AttendanceRecord,
     AttendanceState,
-    ClassGroup,
-    Course,
+    Enrolment,
+    EnrolmentStatus,
     Grade,
     Lesson,
-    Student,
+    ParentLink,
+    Period,
+    SchoolClass,
     Subject,
     Submission,
     SubmissionStatus,
+    TeachingAssignment,
 )
 from app.models.user import Role, User
 
 DEMO_PASSWORD = "Demo1234"
 TERM = "1404-1"
 CLASS_NAME = "نهم — الف"
+YEAR_TITLE = "۱۴۰۴–۱۴۰۵"
+YEAR_STARTS = date(2025, 9, 23)
+YEAR_ENDS = date(2026, 6, 20)
 
 DEMO_USERS: list[tuple[str, str, Role]] = [
     ("parent@demo.example.com", "مریم احمدی", Role.parent),
@@ -48,14 +60,16 @@ DEMO_USERS: list[tuple[str, str, Role]] = [
 
 SUBJECTS = ["ریاضی", "علوم تجربی", "ادبیات فارسی", "مطالعات اجتماعی", "زبان انگلیسی"]
 
-# subject, teacher email, room
-COURSES: list[tuple[str, str, str]] = [
-    ("ریاضی", "teacher@demo.example.com", "کلاس ۲۰۱"),
-    ("علوم تجربی", "teacher@demo.example.com", "آزمایشگاه"),
-    ("ادبیات فارسی", "teacher3@demo.example.com", "کلاس ۲۰۳"),
-    ("مطالعات اجتماعی", "teacher2@demo.example.com", "کلاس ۲۰۵"),
-    ("زبان انگلیسی", "teacher3@demo.example.com", "کلاس ۲۰۷"),
+# subject, teacher email
+TEACHING_ASSIGNMENTS: list[tuple[str, str]] = [
+    ("ریاضی", "teacher@demo.example.com"),
+    ("علوم تجربی", "teacher@demo.example.com"),
+    ("ادبیات فارسی", "teacher3@demo.example.com"),
+    ("مطالعات اجتماعی", "teacher2@demo.example.com"),
+    ("زبان انگلیسی", "teacher3@demo.example.com"),
 ]
+
+PERIODS = [("08:00", "08:45"), ("09:00", "09:45"), ("10:00", "10:45"), ("11:00", "11:45")]
 
 LESSON_TIMES = ["08:00", "09:30", "11:00", "12:30", "14:00"]
 
@@ -124,81 +138,128 @@ async def _ensure_users(session) -> dict[str, User]:
     return users
 
 
+async def _ensure_year(session) -> AcademicYear:
+    year = await session.scalar(
+        select(AcademicYear).where(AcademicYear.title == YEAR_TITLE)
+    )
+    if year is None:
+        year = AcademicYear(
+            title=YEAR_TITLE,
+            starts_on=YEAR_STARTS,
+            ends_on=YEAR_ENDS,
+            status=AcademicYearStatus.active,
+        )
+        session.add(year)
+        await session.flush()
+        for number, (starts_at, ends_at) in enumerate(PERIODS, start=1):
+            session.add(
+                Period(
+                    academic_year_id=year.id,
+                    number=number,
+                    starts_at=starts_at,
+                    ends_at=ends_at,
+                )
+            )
+    return year
+
+
 async def seed_school(session, users: dict[str, User]) -> None:
-    if await session.scalar(select(ClassGroup).where(ClassGroup.name == CLASS_NAME)):
+    year = await _ensure_year(session)
+    existing = await session.scalar(select(SchoolClass).where(SchoolClass.name == CLASS_NAME))
+    if existing is not None:
         return
 
-    class_group = ClassGroup(name=CLASS_NAME, grade_level=9, room="کلاس ۲۰۱")
+    class_group = SchoolClass(
+        academic_year_id=year.id,
+        name=CLASS_NAME,
+        grade_level=9,
+        room="کلاس ۲۰۱",
+        homeroom_teacher_id=users["teacher@demo.example.com"].id,
+    )
     session.add(class_group)
 
     subjects = {name: Subject(name=name) for name in SUBJECTS}
     session.add_all(subjects.values())
     await session.flush()
 
-    courses: dict[str, Course] = {}
-    for subject_name, teacher_email, room in COURSES:
-        course = Course(
+    assignments: dict[str, TeachingAssignment] = {}
+    for subject_name, teacher_email in TEACHING_ASSIGNMENTS:
+        teaching = TeachingAssignment(
             class_id=class_group.id,
             subject_id=subjects[subject_name].id,
-            teacher_id=users[teacher_email].id,
-            room=room,
+            teacher_user_id=users[teacher_email].id,
         )
-        session.add(course)
-        courses[subject_name] = course
+        session.add(teaching)
+        assignments[subject_name] = teaching
     await session.flush()
 
     for subject_index, subject_name in enumerate(SUBJECTS):
         for weekday in range(7):
             session.add(
                 Lesson(
-                    course_id=courses[subject_name].id,
+                    course_id=assignments[subject_name].id,
                     weekday=weekday,
                     starts_at=LESSON_TIMES[subject_index],
-                    room=courses[subject_name].room,
+                    room=class_group.room or "",
                 )
             )
 
-    students: dict[str, Student] = {}
+    enrolments: dict[str, Enrolment] = {}
     for email, _full_name, student_no, guardian_email, scores in STUDENTS:
-        student = Student(
-            user_id=users[email].id,
+        enrolment = Enrolment(
+            student_user_id=users[email].id,
             class_id=class_group.id,
-            guardian_user_id=(
-                users[guardian_email].id if guardian_email is not None else None
-            ),
+            academic_year_id=year.id,
             student_no=student_no,
+            enrolled_on=YEAR_STARTS,
+            status=EnrolmentStatus.active,
         )
-        session.add(student)
+        session.add(enrolment)
+        if guardian_email is not None:
+            session.add(
+                ParentLink(
+                    parent_user_id=users[guardian_email].id,
+                    student_user_id=users[email].id,
+                    relationship="guardian",
+                )
+            )
         await session.flush()
-        students[student_no] = student
+        enrolments[student_no] = enrolment
 
         for offset, score in enumerate(scores):
             session.add(
                 Grade(
-                    student_id=student.id,
+                    student_id=enrolment.id,
                     subject_id=subjects[SUBJECTS[offset]].id,
+                    title=f"آزمون {SUBJECTS[offset]}",
                     score=score,
                     max_score=20,
+                    weight=1,
                     term=TERM,
+                    assessment_on=YEAR_STARTS + timedelta(days=offset * 3 + 2),
+                    recorded_by=users[
+                        TEACHING_ASSIGNMENTS[offset][1]
+                    ].id,
+                    published_at=datetime.now(UTC) - timedelta(days=offset * 3 + 2),
                     recorded_at=datetime.now(UTC) - timedelta(days=offset * 3 + 2),
                 )
             )
 
-    assignments: dict[str, Assignment] = {}
+    pending_assignments: dict[str, Assignment] = {}
     now = datetime.now(UTC)
     for subject_name, title, offset in ASSIGNMENTS:
         assignment = Assignment(
-            course_id=courses[subject_name].id,
+            course_id=assignments[subject_name].id,
             title=title,
             due_at=now + timedelta(days=offset),
             published_at=now - timedelta(days=5),
         )
         session.add(assignment)
-        assignments[title] = assignment
+        pending_assignments[title] = assignment
     await session.flush()
 
-    for student_no, student in students.items():
-        for title, assignment in assignments.items():
+    for student_no, enrolment in enrolments.items():
+        for title, assignment in pending_assignments.items():
             if student_no == "99001" and title in ALI_SUBMISSIONS:
                 status, progress = ALI_SUBMISSIONS[title]
             elif student_no in {"99002", "99007"}:
@@ -210,7 +271,7 @@ async def seed_school(session, users: dict[str, User]) -> None:
             session.add(
                 Submission(
                     assignment_id=assignment.id,
-                    student_id=student.id,
+                    student_id=enrolment.id,
                     status=status,
                     progress=progress,
                     submitted_at=(
@@ -227,7 +288,7 @@ async def seed_school(session, users: dict[str, User]) -> None:
         day: date = today - timedelta(days=day_offset)
         if day.weekday() == 4:  # Friday is a weekend day
             continue
-        for student_no, student in students.items():
+        for student_no, enrolment in enrolments.items():
             limit = ABSENCES.get(student_no, 1)
             status = (
                 AttendanceState.absent
@@ -235,7 +296,7 @@ async def seed_school(session, users: dict[str, User]) -> None:
                 else AttendanceState.present
             )
             session.add(
-                AttendanceRecord(student_id=student.id, on_date=day, status=status)
+                AttendanceRecord(student_id=enrolment.id, on_date=day, status=status)
             )
 
     for index, (title, body) in enumerate(ANNOUNCEMENTS):
@@ -243,7 +304,9 @@ async def seed_school(session, users: dict[str, User]) -> None:
             Announcement(
                 title=title,
                 body=body,
-                audience="all",
+                audience="class",
+                class_id=class_group.id,
+                author_id=users["teacher@demo.example.com"].id,
                 published_at=now - timedelta(days=index * 2 + 1),
             )
         )

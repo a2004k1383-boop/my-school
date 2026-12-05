@@ -1,0 +1,41 @@
+{
+  "timezone": "Asia/Tehran",
+  "academic_year": {
+    "title": "۱۴۰۴–۱۴۰۵",
+    "starts_on": "2025-09-23",
+    "ends_on": "2026-06-20",
+    "status": "active"
+  },
+  "periods": [
+    { "number": 1, "starts_at": "08:00", "ends_at": "08:45" },
+    { "number": 2, "starts_at": "09:00", "ends_at": "09:45" },
+    { "number": 3, "starts_at": "10:00", "ends_at": "10:45" },
+    { "number": 4, "starts_at": "11:00", "ends_at": "11:45" }
+  ],
+  "classes": [
+    {
+      "name": "نهم — الف",
+      "grade_level": 9,
+      "room": "کلاس ۲۰۱",
+      "homeroom_teacher": "teacher@demo.example.com"
+    }
+  ],
+  "enrolments": [
+    { "student": "student@demo.example.com", "class": "نهم — الف", "student_no": "99001" },
+    { "student": "sara@demo.example.com", "class": "نهم — الف", "student_no": "99002" },
+    { "student": "amir@demo.example.com", "class": "نهم — الف", "student_no": "99003" },
+    { "student": "negar@demo.example.com", "class": "نهم — الف", "student_no": "99004" }
+  ],
+  "parent_links": [
+    {
+      "parent": "parent@demo.example.com",
+      "student": "student@demo.example.com",
+      "relationship": "guardian"
+    }
+  ],
+  "teaching_assignments": [
+    { "class": "نهم — الف", "subject": "ریاضی", "teacher": "teacher@demo.example.com" },
+    { "class": "نهم — الف", "subject": "علوم تجربی", "teacher": "teacher@demo.example.com" },
+    { "class": "نهم — الف", "subject": "ادبیات فارسی", "teacher": "teacher3@demo.example.com" }
+  ]
+}

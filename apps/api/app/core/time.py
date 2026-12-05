@@ -22,6 +22,16 @@ def to_school_tz(moment: datetime) -> datetime:
     return moment.astimezone(school_tz())
 
 
+def local_today() -> date:
+    """Today's date in the school timezone."""
+    return datetime.now(school_tz()).date()
+
+
+def weekday_index(day: date) -> int:
+    """Iranian week index: 0 = Saturday … 6 = Friday."""
+    return (day.weekday() + 2) % 7
+
+
 def end_of_local_day(local_date: date) -> datetime:
     """Return the UTC instant of 23:59:59.999999 on a local school date."""
     local_end = datetime.combine(local_date, time(23, 59, 59, 999999), tzinfo=school_tz())

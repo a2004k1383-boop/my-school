@@ -13,7 +13,8 @@ from app.core.errors import AppError
 from app.core.security import TokenError, decode_access_token
 from app.db.session import get_session
 from app.models.user import User
-from app.services import auth_service
+from app.services import auth_service, people_service
+from app.services.people_service import Scope
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -41,3 +42,11 @@ async def get_current_user(
     if not user.is_active:
         raise AppError("account_disabled", 403, "Account disabled", "این حساب غیرفعال شده است.")
     return user
+
+
+async def get_scope(
+    user: Annotated[User, Depends(get_current_user)],
+    session: AsyncSession = Depends(get_session),
+) -> Scope:
+    """Resolve the caller's stored relationships once per request (F-003)."""
+    return await people_service.resolve_scope(session, user)
