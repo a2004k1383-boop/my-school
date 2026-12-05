@@ -26,11 +26,11 @@ The repository is built as a course project in software engineering: it demonstr
 |---|---|---|
 | M0 | Repository foundation (F-001) | ✅ |
 | M1 | Identity: registration + login (F-002) | ✅ |
-| M2 | School structure, timetable, assignments (F-003…F-005) | Planned |
-| M3 | Announcements, grades (F-006, F-007) | Planned |
+| M2 | School structure, timetable, assignments (F-003…F-005) | 🚧 F-003 SPEC/PLAN ready; assignment write path done |
+| M3 | Announcements, grades (F-006, F-007) | 🚧 Announcement publishing and grade recording done |
 | M4 | Messaging, notifications, production readiness | Planned |
 
-Current deliverable: **login and registration pages** for the three roles, with a role-aware dashboard placeholder.
+Current deliverable: **login and registration pages** for the three roles, **role-aware dashboards** fed by real school data, and the teacher write path — create/publish an assignment, publish a class announcement, and record a grade with an audit entry.
 
 ## Screenshots
 
@@ -86,6 +86,16 @@ pnpm dev:web                  # http://127.0.0.1:5173
 ```
 
 API documentation: <http://127.0.0.1:8000/docs>
+
+Teacher write endpoints (bearer token of a `teacher` account; the target course must be one the teacher teaches):
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/v1/assignments` | Create a draft or published assignment; `due_on` is a local school day and is stored as the end of that day in UTC |
+| POST | `/api/v1/assignments/{id}/publish` | Publish a draft assignment (idempotent) |
+| POST | `/api/v1/announcements` | Publish or draft an announcement for a taught class |
+| POST | `/api/v1/announcements/{id}/publish` | Publish a draft announcement (idempotent) |
+| POST | `/api/v1/grades` | Record or update a grade, validated against its scale, and write an audit entry |
 
 Demo accounts (after seeding): `parent@demo.example.com`, `student@demo.example.com`, `teacher@demo.example.com` — password `Demo1234`. Demo seeding refuses to run when `APP_ENV=production`.
 

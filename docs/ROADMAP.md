@@ -89,9 +89,9 @@ This roadmap sequences the ten features of `Task-List.md` into five phases. It i
 |---|---|---|---|---|
 | M0 — Foundation ready | 0 | F-001 | TBD | Clean clone runs both apps; CI green |
 | M1 — Identity complete | 0 | F-002 | TBD | Register, login, refresh, logout, RTL dashboard, axe smoke |
-| M2 — Structure in place | 1 | F-003 | TBD | Relationship-scoped authorization proven by tests |
-| M3 — Weekly view usable | 2 | F-004, F-005 | TBD | Timetable and due dates correct at boundaries |
-| M4 — School feed and progress | 3 | F-006, F-007 | TBD | Idempotent read state; audited grades; correct GPA |
+| M2 — Structure in place | 1 | F-003 | SPEC/PLAN drafted | Relationship-scoped authorization proven by tests |
+| M3 — Weekly view usable | 2 | F-004, F-005 | F-005 write path done | Timetable and due dates correct at boundaries |
+| M4 — School feed and progress | 3 | F-006, F-007 | publish/record write path done | Idempotent read state; audited grades; correct GPA |
 | M5 — Communication and operations | 4 | F-008, F-009 | TBD | Participant-only threads; outbox retries observable |
 | M6 — Production ready | 4 | F-010 | TBD | Restore drill, security review, runbook exercised |
 
